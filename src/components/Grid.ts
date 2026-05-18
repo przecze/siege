@@ -18,7 +18,7 @@ export class Grid extends Phaser.GameObjects.Container {
   private unitOverlayGroup!: Phaser.GameObjects.Group;
   private isGridResetting = false;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, rows: number, cols: number, cellSize: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, rows: number, cols: number, cellSize: number, private onUnitReleased?: (unit: string) => void) {
     super(scene, x, y);
     this.rows = rows;
     this.cols = cols;
@@ -90,6 +90,61 @@ export class Grid extends Phaser.GameObjects.Container {
     this.cursorObj.setPosition(this.cursor.col * this.cellSize, this.cursor.row * this.cellSize);
   }
 
+  getCursor(): { row: number; col: number } {
+    return { ...this.cursor };
+  }
+
+  setCursor(row: number, col: number): void {
+    this.cursor.row = row;
+    this.cursor.col = col;
+    this.cursorObj.setPosition(col * this.cellSize, row * this.cellSize);
+  }
+
+  tweenCursorTo(row: number, col: number, stepDuration: number, onComplete?: () => void): void {
+    const dr = Math.sign(row - this.cursor.row);
+    const dc = Math.sign(col - this.cursor.col);
+
+    const step = () => {
+      if (this.cursor.row === row && this.cursor.col === col) { onComplete?.(); return; }
+
+      if (this.cursor.row !== row) this.cursor.row += dr;
+      else this.cursor.col += dc;
+
+      this.cursorObj.setPosition(this.cursor.col * this.cellSize, this.cursor.row * this.cellSize);
+      this.scene.time.delayedCall(stepDuration, step);
+    };
+
+    step();
+  }
+
+  reshuffleUntilNoPatterns(): void {
+    const images = ['wood', 'steel', 'magic', 'fire'];
+    let attempts = 0;
+    while (attempts < 200) {
+      let hasMatch = false;
+      for (let row = 0; row < this.rows; row++) {
+        for (let col = 0; col < this.cols; col++) {
+          const imageKey = Phaser.Math.RND.pick(images);
+          this.grid[row][col].setTexture('elements', imageKey);
+          this.grid[row][col].color = imageKey;
+        }
+      }
+      if (this.patternMatcher.matchPatterns().length === 0) break;
+      attempts++;
+    }
+  }
+
+  clearGrid(): void {
+    this.grid.flat().forEach(b => b.setVisible(false));
+  }
+
+  setTile(row: number, col: number, material: string): void {
+    const block = this.grid[row][col];
+    block.setTexture('elements', material);
+    block.color = material;
+    block.setVisible(true);
+  }
+
   getGridCoordinates(pixelX: number, pixelY: number): { row: number; col: number } | null {
     const col = Math.floor(pixelX / (this.cellSize * this.scaleX));
     const row = Math.floor(pixelY / (this.cellSize * this.scaleY));
@@ -116,8 +171,7 @@ export class Grid extends Phaser.GameObjects.Container {
 
     const matchedPatterns = this.patternMatcher.matchPatterns();
     matchedPatterns.forEach(pattern => {
-      (this.scene as Phaser.Scene & { battlefield: { spawnUnit(id: string, side: string): void } })
-        .battlefield.spawnUnit(pattern.unit, 'L');
+      this.onUnitReleased?.(pattern.unit);
     });
 
     const resetDuration = matchedPatterns.length === 0 ? 1200 : 100;
@@ -190,6 +244,10 @@ export class Grid extends Phaser.GameObjects.Container {
       this.unitOverlayGroup.add(sprite);
       this.add(sprite);
     });
+  }
+
+  hideCursor(): void {
+    this.cursorObj.setVisible(false);
   }
 
   swapBlocks(): void {

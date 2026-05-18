@@ -27,7 +27,7 @@ export class GameScene extends Phaser.Scene {
     bg.setScale(scale).setScrollFactor(0);
 
     const cellSize = (this.sys.game.config.height as number) / 12;
-    this.grid = new Grid(this, 0, 0, 5, 6, cellSize);
+    this.grid = new Grid(this, 0, 0, 5, 6, cellSize, (unit) => this.battlefield.spawnUnit(unit, 'L'));
     this.grid.cellSize = cellSize;
     this.grid.setPosition(0, 0);
     this.grid.setScale(cellSize / 64);

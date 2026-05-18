@@ -69,7 +69,7 @@ export class ChangelogScene extends Phaser.Scene {
     const lastSeen = getLastSeen();
 
     if (lastSeen && !isNewer(latestVersion, lastSeen)) {
-      this.scene.start('menu');
+      this.scene.start('welcome');
       return;
     }
 
@@ -130,7 +130,7 @@ export class ChangelogScene extends Phaser.Scene {
     wireButton(playBtn, btn.primary.hover, btn.primary.out);
     playBtn.on('pointerdown', () => {
       markSeen(latestVersion);
-      this.scene.start('menu');
+      this.scene.start('welcome');
     });
   }
 }

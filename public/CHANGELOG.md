@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.1.2] - 2026-05-18
+Interactive tutorial replacing old cheesy one
+
 ## [0.1.1] - 2026-05-13
 - New svg background
 - Make HUD and tutorial more readable
