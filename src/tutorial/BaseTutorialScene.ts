@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { Grid } from '../components/Grid';
 import { KeyboardController } from '../input/KeyboardController';
-import { btn, col, drawPanel, text, wireButton } from '../theme';
+import { btn, col, text, wireButton } from '../theme';
+
 
 export interface TutorialLayout {
   gridX: number;
@@ -18,8 +19,6 @@ export abstract class BaseTutorialScene extends Phaser.Scene {
   protected grid!: Grid;
   protected controller!: KeyboardController;
   protected layout!: TutorialLayout;
-  private instrPanel!: Phaser.GameObjects.Graphics;
-  protected instrText!: Phaser.GameObjects.Text;
 
   protected getLayout(): TutorialLayout {
     const { width, height } = this.sys.game.config as { width: number; height: number };
@@ -59,6 +58,19 @@ export abstract class BaseTutorialScene extends Phaser.Scene {
     return this.controller;
   }
 
+  /** Renders the panel title at the top of the right-hand instruction area. */
+  protected addPanelTitle(title: string, fontSize = '19px'): Phaser.GameObjects.Text {
+    const { panelX, gridY } = this.layout;
+    return this.add.text(panelX, gridY + 8, title, {
+      ...text.subheading, fontSize,
+    }).setOrigin(0, 0);
+  }
+
+  /** Y coordinate for the instruction content area, just below the panel title. */
+  protected get panelContentY(): number {
+    return this.layout.gridY + 40;
+  }
+
   protected addSkipButton(): void {
     const { width } = this.sys.game.config as { width: number; height: number };
     const skipBtn = this.add.text(width - 12, 12, 'Skip to Game', { ...btn.ghost.style })
@@ -76,55 +88,43 @@ export abstract class BaseTutorialScene extends Phaser.Scene {
     return nextBtn;
   }
 
-  /** Places an instruction panel to the right of the grid. Returns the text object. */
-  protected addInstructionPanel(instruction: string): Phaser.GameObjects.Text {
-    if (!this.layout) this.layout = this.getLayout();
-    const { height } = this.sys.game.config as { width: number; height: number };
-    const { panelX, panelW, gridY, displayH } = this.layout;
-
-    const panelH = Math.min(180, displayH * 0.55);
-    const panelY = gridY + displayH * 0.1;
-
-    const gfx = this.add.graphics();
-    drawPanel(gfx, panelX, panelY, panelW, panelH, 8);
-    this.instrPanel = gfx;
-
-    const t = this.add.text(panelX + panelW / 2, panelY + panelH / 2, instruction, {
-      ...text.small,
-      align: 'center',
-      wordWrap: { width: panelW - 24 },
-    }).setOrigin(0.5, 0.5);
-    this.instrText = t;
-    return t;
-  }
-
-  /** Moves the instruction panel lower — call once units start spawning in that area. */
-  protected lowerInstructionPanel(): void {
-    if (!this.layout) return;
-    const { gridY, displayH } = this.layout;
-    const targetY = gridY + displayH * 0.65;
-    if (this.instrText) {
-      this.tweens.add({ targets: this.instrText, y: targetY + 40, duration: 250, ease: 'Quad.easeOut' });
+  protected slideInGrid(skipPositions?: Set<string>): void {
+    const offscreenX = -(this.grid.cols + 1) * this.grid.cellSize;
+    for (let row = 0; row < this.grid.rows; row++) {
+      for (let col = 0; col < this.grid.cols; col++) {
+        if (skipPositions?.has(`${row},${col}`)) continue;
+        const block = this.grid.grid[row][col];
+        const targetX = block.x;
+        block.x = offscreenX;
+        const delay = (col + row * 0.3) * 60;
+        this.tweens.add({ targets: block, x: targetX, duration: 400, ease: 'Quad.easeOut', delay });
+      }
     }
   }
 
-  protected spawnUnitWalkOff(unitKey: string, onComplete?: () => void): void {
+  protected enableTouchInput(): void {
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      const coords = this.grid.getGridCoordinates(pointer.x, pointer.y);
+      if (coords) this.grid.touchBlockXY(coords.row, coords.col);
+    });
+  }
+
+  protected spawnUnitWalkOff(unitKey: string, onComplete?: () => void, spawnAtGridBottom = false, walkDuration = 1400, explicitY?: number): void {
     const { width, height } = this.sys.game.config as { width: number; height: number };
     if (!this.layout) this.layout = this.getLayout();
     const { gridX, displayW, gridY, displayH } = this.layout;
     const startX = gridX + displayW + 8;
-    // spawn in upper-right panel area
-    const spawnY = gridY + displayH * 0.25;
-    const sprite = this.add.sprite(startX, spawnY, unitKey).setScale(3).setAlpha(0);
+    const spawnY = explicitY ?? (spawnAtGridBottom ? gridY + displayH : gridY + displayH * 0.25);
+    const originY = spawnAtGridBottom ? 1 : 0.5;
+    const sprite = this.add.sprite(startX, spawnY, unitKey).setOrigin(0.5, originY).setScale(3).setAlpha(0);
     this.tweens.add({ targets: sprite, alpha: 1, duration: 150 });
     sprite.play({ key: `${unitKey}-run`, repeat: -1 });
     this.tweens.add({
       targets: sprite,
       x: width + 60,
-      duration: 1400,
+      duration: walkDuration,
       ease: 'Linear',
       onComplete: () => { sprite.destroy(); onComplete?.(); },
     });
-    this.lowerInstructionPanel();
   }
 }

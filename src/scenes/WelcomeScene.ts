@@ -11,6 +11,10 @@ export class WelcomeScene extends Phaser.Scene {
   constructor() { super('welcome'); }
 
   create(): void {
+    const expires = new Date();
+    expires.setFullYear(expires.getFullYear() + 1);
+    document.cookie = `siege_welcome_seen=1; expires=${expires.toUTCString()}; path=/`;
+
     const { width, height } = this.sys.game.config as { width: number; height: number };
 
     this.add.rectangle(0, 0, width, height, col.navyDeep).setOrigin(0, 0);
@@ -56,16 +60,11 @@ export class WelcomeScene extends Phaser.Scene {
     wireButton(startBtn, btn.primary.hover, btn.primary.out);
     startBtn.on('pointerdown', () => this.scene.start('tutorial-1'));
 
-    const skipBtn = this.add.text(width / 2, btnY + 52, 'Jump to Game', {
+    const skipBtn = this.add.text(width / 2, btnY + 52, 'Skip Tutorial', {
       ...btn.ghost.style, fontSize: '15px',
     }).setOrigin(0.5).setInteractive();
     wireButton(skipBtn, btn.ghost.hover, btn.ghost.out);
-    skipBtn.on('pointerdown', () => this.scene.start('game'));
-
-    this.add.text(width / 2, height - 18,
-      'Siege Remake by Jan Czechowski (janczechowski.com)  ·  Original by Fallen Angel Industries',
-      { fontSize: '10px', color: palette.muted },
-    ).setOrigin(0.5, 1);
+    skipBtn.on('pointerdown', () => this.scene.start('changelog'));
 
     this.time.delayedCall(700, () => this.runAnimation());
   }

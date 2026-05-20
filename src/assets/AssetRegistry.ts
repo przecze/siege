@@ -24,6 +24,7 @@ export type AtlasKey = keyof typeof ATLAS_ASSETS;
 export const IMAGE_ASSETS = {
   background: { path: './assets/background.svg' },
   arrow:      { path: './assets/units/arrow.png' },
+  siege2001:  { path: './assets/siege2001.png' },
 } as const satisfies Record<string, ImageAsset>;
 
 export type ImageKey = keyof typeof IMAGE_ASSETS;

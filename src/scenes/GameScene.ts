@@ -14,6 +14,7 @@ export class GameScene extends Phaser.Scene {
   private controller!: KeyboardController;
   private endText!: Phaser.GameObjects.Text;
   private isPaused = false;
+  private isCountingDown = true;
   difficulty = 5;
 
   constructor() {
@@ -99,6 +100,57 @@ export class GameScene extends Phaser.Scene {
       '',
       { ...text.heading, align: 'center', backgroundColor: palette.navyDeep, padding: { x: 32, y: 20 } },
     ).setOrigin(0.5, 0.5).setVisible(false);
+
+    this.startCountdown();
+  }
+
+  private startCountdown(): void {
+    const cx = (this.sys.game.config.width as number) / 2;
+    const cy = (this.sys.game.config.height as number) / 2;
+
+    const overlay = this.add.rectangle(cx, cy,
+      this.sys.game.config.width as number,
+      this.sys.game.config.height as number,
+      0x000a14, 0.55,
+    ).setDepth(100);
+
+    const label = this.add.text(cx, cy, '3', {
+      ...text.heading,
+      fontSize: '96px',
+      color: palette.gold,
+      stroke: palette.navyDeep,
+      strokeThickness: 8,
+      align: 'center',
+    }).setOrigin(0.5, 0.5).setDepth(101);
+
+    const steps = ['3', '2', '1', 'BATTLE!'];
+    let step = 0;
+
+    const tick = (): void => {
+      label.setText(steps[step]);
+      label.setAlpha(1);
+      this.tweens.add({
+        targets: label,
+        alpha: 0,
+        scaleX: 1.6,
+        scaleY: 1.6,
+        duration: 800,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          label.setScale(1);
+          step++;
+          if (step < steps.length) {
+            tick();
+          } else {
+            overlay.destroy();
+            label.destroy();
+            this.isCountingDown = false;
+          }
+        },
+      });
+    };
+
+    tick();
   }
 
   private slowGame(): void {
@@ -112,6 +164,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(): void {
+    if (this.isCountingDown) return;
+
     if (this.battlefield.gameOver) {
       let msg: string;
       if (this.battlefield.enemyCastle.health <= 0) msg = 'You win! Enemy castle is destroyed.';

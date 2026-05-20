@@ -2,7 +2,10 @@ import './style.css';
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { ChangelogScene } from './scenes/ChangelogScene';
+import { ChangelogViewScene } from './scenes/ChangelogViewScene';
 import { WelcomeScene } from './scenes/WelcomeScene';
+import { MenuScene } from './scenes/MenuScene';
+import { AboutScene } from './scenes/AboutScene';
 import { GameScene } from './scenes/GameScene';
 import { Tutorial1CursorScene } from './scenes/Tutorial1CursorScene';
 import { Tutorial2SwapScene } from './scenes/Tutorial2SwapScene';
@@ -30,7 +33,10 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [
     BootScene,
     ChangelogScene,
+    ChangelogViewScene,
     WelcomeScene,
+    MenuScene,
+    AboutScene,
     Tutorial1CursorScene,
     Tutorial2SwapScene,
     Tutorial3SoldierScene,

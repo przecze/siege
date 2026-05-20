@@ -23,6 +23,7 @@ export class BootScene extends Phaser.Scene {
     for (const key of Object.keys(UNIT_ASSETS)) {
       this.anims.createFromAseprite(key);
     }
-    this.scene.start('changelog');
+    const welcomeSeen = document.cookie.split('; ').some(r => r.startsWith('siege_welcome_seen='));
+    this.scene.start(welcomeSeen ? 'changelog' : 'welcome');
   }
 }

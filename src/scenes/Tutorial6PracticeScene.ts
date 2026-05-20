@@ -1,32 +1,43 @@
 import Phaser from 'phaser';
+import { UnitPatternAtlas } from '../components/UnitPatternAtlas';
 import { BaseTutorialScene } from '../tutorial/BaseTutorialScene';
-import { patternHint } from '../tutorial/tutorialUtils';
-import { btn, text, wireButton } from '../theme';
+import { buildRichContainer } from '../tutorial/tutorialUtils';
+import { btn, palette, wireButton } from '../theme';
 
 export class Tutorial6PracticeScene extends BaseTutorialScene {
   constructor() { super('tutorial-6'); }
 
   create(): void {
-    const { width, height } = this.sys.game.config as { width: number; height: number };
+    const { height } = this.sys.game.config as { width: number; height: number };
 
     this.createGrid((unit) => { this.spawnUnitWalkOff(unit); });
     this.createKeyboard();
     this.addSkipButton();
 
-    const unitPatterns: { unit: string; pattern: string[][] }[] = this.cache.json.get('unitPatterns');
-    const { panelX, panelW, gridY } = this.layout;
-    const panelTop = gridY + 8;
+    const { panelX, panelW } = this.layout;
 
-    this.add.text(panelX, panelTop, 'Patterns:', { ...text.subheading, fontSize: '15px' }).setOrigin(0, 0);
-    ['soldier', 'archer', 'lancer'].forEach((u, i) => {
-      patternHint(this, panelX, panelTop + 22 + i * 68, u, unitPatterns);
-    });
+    this.addPanelTitle('Free Practice!');
 
-    this.add.text(panelX + panelW / 2, gridY + 280, 'Build patterns and press R.\nUnits walk off to the right.', {
-      ...text.small,
-      align: 'center',
-      wordWrap: { width: panelW - 16 },
-    }).setOrigin(0.5, 0);
+    buildRichContainer(this, panelX, this.panelContentY, [
+      { text: 'Now you can ' }, { text: 'Practice', color: palette.gold, bold: true }, { text: ' building and releasing' },
+      { newline: true },
+      { text: 'your units before trying it in a ' }, { text: 'real battle', color: palette.gold, bold: true }, { text: '.' },
+      { newline: true },
+      { newline: true },
+      { text: 'Forgot the patterns?', color: palette.gold, bold: true }, { text: ' Don\'t worry:' },
+      { newline: true },
+      { text: 'hold ' }, { key: 'V' }, { text: ' any time to display the' },
+      { newline: true },
+      { text: 'Unit Atlas', color: palette.gold, bold: true }, { text: ' over the grid.' },
+    ], panelW);
+
+    const { gridX, gridY } = this.layout;
+    const atlasWidth = this.grid.cols * this.grid.cellSize * this.grid.scaleX * 2;
+    const atlasHeight = this.grid.rows * this.grid.cellSize * this.grid.scaleY * 2;
+    const unitPatternAtlas = new UnitPatternAtlas(this, gridX, gridY, atlasWidth, atlasHeight);
+    unitPatternAtlas.setVisible(false);
+    this.input.keyboard!.on('keydown-V', () => unitPatternAtlas.setVisible(true));
+    this.input.keyboard!.on('keyup-V', () => unitPatternAtlas.setVisible(false));
 
     const battleBtn = this.add.text(panelX + panelW / 2, height - 20, 'To Battle!', {
       ...btn.primary.style,
@@ -36,10 +47,7 @@ export class Tutorial6PracticeScene extends BaseTutorialScene {
     wireButton(battleBtn, btn.primary.hover, btn.primary.out);
     battleBtn.on('pointerdown', () => this.scene.start('game'));
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      const coords = this.grid.getGridCoordinates(pointer.x, pointer.y);
-      if (coords) this.grid.touchBlockXY(coords.row, coords.col);
-    });
+    this.enableTouchInput();
   }
 
   update(): void {

@@ -1,22 +1,23 @@
 import Phaser from 'phaser';
 import { BaseTutorialScene } from '../tutorial/BaseTutorialScene';
-import { ghostGridOutline, highlightCells, keyGlyph } from '../tutorial/tutorialUtils';
-import { palette, text } from '../theme';
+import { buildRichContainer, ghostGridOutline, highlightCells, showGoodJobSplash, type RichPart } from '../tutorial/tutorialUtils';
+import { palette } from '../theme';
 
 const BLOCK_A = { row: 1, col: 2 };
 const BLOCK_B = { row: 3, col: 4 };
 
-const INSTRUCTIONS = [
-  'Navigate to the steel block.',
-  'Press SPACE to select it.',
-  'Navigate to the wood block.',
-  'Press SPACE to swap them.',
+const STEPS: RichPart[][] = [
+  [{ text: 'Place your cursor over the ' }, { tile: 'steel' }, { text: ' block' }],
+  [{ text: 'Now press ' }, { key: 'SPACE' }, { text: ' to ' }, { text: 'select it', color: palette.gold, bold: true }],
+  [{ text: 'Now move your cursor to the ' }, { tile: 'wood' }, { text: ' block' }],
+  [{ text: 'Press ' }, { key: 'SPACE' }, { text: ' again to ' }, { text: 'swap the blocks', color: palette.gold, bold: true }],
 ];
 
 export class Tutorial2SwapScene extends BaseTutorialScene {
   private subStep = 0;
   private highlight!: Phaser.GameObjects.Graphics;
   private advanced = false;
+  private stepContainers: Phaser.GameObjects.Container[] = [];
 
   constructor() { super('tutorial-2'); }
 
@@ -25,6 +26,8 @@ export class Tutorial2SwapScene extends BaseTutorialScene {
     this.grid.clearGrid();
     this.grid.setTile(BLOCK_A.row, BLOCK_A.col, 'steel');
     this.grid.setTile(BLOCK_B.row, BLOCK_B.col, 'wood');
+
+    this.slideInGrid();
     const savedCursor = this.registry.get('tutCursor') as { row: number; col: number } | undefined;
     if (savedCursor) {
       this.grid.setCursor(savedCursor.row, savedCursor.col);
@@ -37,26 +40,13 @@ export class Tutorial2SwapScene extends BaseTutorialScene {
     this.addSkipButton();
     this.addNextButton('Next →', 'tutorial-3');
 
-    const { panelX, panelW, gridY } = this.layout;
-    const panelTop = gridY + 8;
-    const cx = panelX + panelW / 2;
+    const { panelX, panelW } = this.layout;
 
-    this.add.text(panelX, panelTop, 'Swapping blocks', {
-      ...text.subheading, fontSize: '16px',
-    }).setOrigin(0, 0);
+    this.addPanelTitle('Swapping blocks');
 
-    // Key reference block
-    const keyY = panelTop + 32;
-    keyGlyph(this, cx - 40, keyY, '↑↓←→');
-    this.add.text(cx - 16, keyY - 8, 'move', { fontSize: '11px', color: palette.muted }).setOrigin(0, 0);
-    keyGlyph(this, cx - 40, keyY + 28, 'SPACE');
-    this.add.text(cx - 16, keyY + 20, 'select / swap', { fontSize: '11px', color: palette.muted }).setOrigin(0, 0);
-
-    this.instrText = this.add.text(panelX + panelW / 2, gridY + 160, INSTRUCTIONS[0], {
-      ...text.small,
-      align: 'center',
-      wordWrap: { width: panelW - 16 },
-    }).setOrigin(0.5, 0);
+    this.stepContainers = STEPS.map((parts, i) =>
+      buildRichContainer(this, panelX, this.panelContentY, parts, panelW, i !== 0)
+    );
 
     this.refreshHighlight();
 
@@ -75,13 +65,18 @@ export class Tutorial2SwapScene extends BaseTutorialScene {
     this.highlight = highlightCells(this, this.grid, [target]);
   }
 
+  private showGoodJob(): void {
+    showGoodJobSplash(this, () => this.scene.start('tutorial-3'));
+  }
+
   private advance(): void {
+    this.stepContainers[this.subStep]?.setVisible(false);
     this.subStep++;
-    if (this.subStep >= INSTRUCTIONS.length) {
+    if (this.subStep >= STEPS.length) {
       this.advanced = true;
-      this.time.delayedCall(500, () => this.scene.start('tutorial-3'));
+      this.showGoodJob();
     } else {
-      this.instrText.setText(INSTRUCTIONS[this.subStep]);
+      this.stepContainers[this.subStep]?.setVisible(true);
       this.refreshHighlight();
     }
   }
@@ -90,7 +85,7 @@ export class Tutorial2SwapScene extends BaseTutorialScene {
     if (this.advanced) return;
     const actions = this.controller.getActions();
 
-    if (actions.moveCursor) {
+    if (actions.moveCursor && this.subStep !== 1 && this.subStep !== 3) {
       this.grid.moveCursor(actions.moveCursor.dx, actions.moveCursor.dy);
       const cur = this.grid.getCursor();
       if (this.subStep === 0 && cur.row === BLOCK_A.row && cur.col === BLOCK_A.col) this.advance();

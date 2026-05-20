@@ -1,98 +1,142 @@
 import Phaser from 'phaser';
 import { BaseTutorialScene } from '../tutorial/BaseTutorialScene';
-import { keyGlyph } from '../tutorial/tutorialUtils';
-import { col, palette, text } from '../theme';
+import { buildRichContainer, drawPatternDiagram, highlightRect, showGoodJobSplash, UNIT_SLOTS } from '../tutorial/tutorialUtils';
+import { palette } from '../theme';
 
+const UNIT_ORDER = ['soldier', 'archer', 'lancer'] as const;
 
 export class Tutorial5MultiScene extends BaseTutorialScene {
-  private allMatched = false;
   private deployed = false;
   private walkOffCount = 0;
+  private directSpawn = false;
+  private currentStep = -1;
+
+  private slotBorders: Phaser.GameObjects.Graphics[] = [];
+  private slotHints: Phaser.GameObjects.Container[] = [];
+  private stepContainers: Phaser.GameObjects.Container[] = [];
 
   constructor() { super('tutorial-5'); }
 
   create(): void {
     this.createGrid((unit) => this.onUnitReleased(unit));
+    this.ensureResources();
     this.breakAccidentalMatches();
+    this.slideInGrid();
     this.createKeyboard();
     this.addSkipButton();
     this.addNextButton('Next →', 'tutorial-6');
 
     const unitPatterns: { unit: string; pattern: string[][] }[] = this.cache.json.get('unitPatterns');
-    const { panelX, panelW, gridY } = this.layout;
-    const panelTop = gridY + 8;
+    const { panelX, panelW, gridY, gridX, displayH, cellPx } = this.layout;
 
-    this.add.text(panelX, panelTop, 'Build all three:', {
-      ...text.subheading, fontSize: '15px',
-    }).setOrigin(0, 0);
+    this.addPanelTitle('Build all three:');
 
-    keyGlyph(this, panelX + 14, panelTop + 22, 'R');
-    this.add.text(panelX + 28, panelTop + 14, 'release all', { fontSize: '11px', color: palette.muted }).setOrigin(0, 0);
-
-    // Per-unit slots: startCol and pattern height in rows
-    const { gridX, displayH, cellPx } = this.layout;
-    const SLOTS = [
-      { unit: 'soldier', startCol: 0, patternRows: 1 },
-      { unit: 'archer',  startCol: 2, patternRows: 1 },
-      { unit: 'lancer',  startCol: 4, patternRows: 2 },
-    ];
-
-    SLOTS.forEach(({ unit, startCol, patternRows }, i) => {
+    UNIT_SLOTS.forEach(({ unit, startCol, patternRows }, i) => {
       const bx = gridX + startCol * cellPx;
       const by = gridY + (5 - patternRows) * cellPx;
       const bw = 2 * cellPx;
       const bh = patternRows * cellPx;
 
-      const borderGfx = this.add.graphics();
-      borderGfx.lineStyle(2, col.gold, 0.85);
-      borderGfx.strokeRect(bx - 2, by - 2, bw + 4, bh + 4);
-      this.tweens.add({ targets: borderGfx, alpha: 0.3, yoyo: true, repeat: -1, duration: 600, delay: i * 150 });
+      const borderGfx = highlightRect(this, bx, by, bw, bh, i * 150);
+      borderGfx.setVisible(false);
+      this.slotBorders.push(borderGfx);
 
-      // Unit name + pattern diagram below the grid, aligned under the slot
       const hintY = gridY + displayH + 6;
       const slotCenterX = bx + bw / 2;
-      this.add.text(slotCenterX, hintY, unit.charAt(0).toUpperCase() + unit.slice(1), {
+      const hintContainer = this.add.container(0, 0);
+
+      const label = this.add.text(slotCenterX, hintY, unit.charAt(0).toUpperCase() + unit.slice(1), {
         fontSize: '10px', color: palette.gold, fontStyle: 'bold',
       }).setOrigin(0.5, 0);
+      hintContainer.add(label);
 
       const pd = unitPatterns.find(p => p.unit === unit)!;
       const tileSize = 12;
       const diagramW = pd.pattern[0].length * (tileSize + 2) - 2;
       const diagramX = slotCenterX - diagramW / 2;
-      const reversed = [...pd.pattern].reverse();
-      reversed.forEach((row, r) => {
-        row.forEach((mat, c) => {
-          this.add.image(diagramX + c * (tileSize + 2), hintY + 14 + r * (tileSize + 2), 'elements', mat)
-            .setOrigin(0, 0).setDisplaySize(tileSize, tileSize);
-        });
-      });
+      const diagram = drawPatternDiagram(this, diagramX, hintY + 14, pd.pattern, tileSize);
+      hintContainer.add(diagram);
+
+      hintContainer.setVisible(false);
+      this.slotHints.push(hintContainer);
     });
 
-    this.instrText = this.add.text(panelX + panelW / 2, gridY + 300, 'Build Soldier, Archer & Lancer,\nthen press R.', {
-      ...text.small,
-      align: 'center',
-      wordWrap: { width: panelW - 16 },
-    }).setOrigin(0.5, 0);
+    const instrY = this.panelContentY + 30;
+    const positions = ['position 1', 'position 3', 'position 5'];
 
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      const coords = this.grid.getGridCoordinates(pointer.x, pointer.y);
-      if (coords) this.grid.touchBlockXY(coords.row, coords.col);
+    UNIT_SLOTS.forEach(({ unit }, i) => {
+      const pd = unitPatterns.find((p: { unit: string }) => p.unit === unit)!;
+      const tileParts = (pd.pattern as string[][]).flatMap((row, ri) => [
+        ...(ri > 0 ? [{ newline: true as const }] : []),
+        ...row.map(t => ({ tile: t })),
+      ]);
+      const unitLabel = unit.charAt(0).toUpperCase() + unit.slice(1);
+      const c = buildRichContainer(this, panelX, instrY, [
+        { text: `Craft ${/^[aeiou]/i.test(unit) ? 'an' : 'a'} ` },
+        { text: unitLabel, color: palette.gold, bold: true },
+        { newline: true },
+        ...tileParts,
+        { text: `at ${positions[i]}` },
+      ], panelW, true);
+      this.stepContainers.push(c);
     });
+
+    const doneContainer = buildRichContainer(this, panelX, instrY, [
+      { text: 'Good job!', color: palette.playerGreen, bold: true },
+      { newline: true },
+      { text: 'Press' }, { key: 'R' }, { text: 'to release' },
+      { newline: true },
+      { text: 'all 3 units at once!' },
+    ], panelW, true);
+    this.stepContainers.push(doneContainer);
+
+    this.enableTouchInput();
+    this.applyStep(0);
+  }
+
+  private ensureResources(): void {
+    const required = { steel: 3, wood: 2, fire: 3 };
+    const images = ['wood', 'steel', 'magic', 'fire'] as const;
+    const g = this.grid;
+    let attempts = 0;
+    while (attempts < 500) {
+      const counts: Record<string, number> = { steel: 0, wood: 0, fire: 0 };
+      for (let row = 0; row < g.rows; row++)
+        for (let col = 0; col < g.cols; col++) {
+          const c = g.grid[row][col].color;
+          if (c in counts) counts[c]++;
+        }
+      const ok = (Object.keys(required) as (keyof typeof required)[]).every(k => counts[k] >= required[k]);
+      if (ok && g.patternMatcher.matchPatterns().length === 0) break;
+      for (let row = 0; row < g.rows; row++)
+        for (let col = 0; col < g.cols; col++) {
+          const key = Phaser.Math.RND.pick([...images]);
+          g.grid[row][col].setTexture('elements', key);
+          g.grid[row][col].color = key;
+        }
+      attempts++;
+    }
   }
 
   private breakAccidentalMatches(): void {
     const g = this.grid;
-    const checkPairs: [number, number, string, string][] = [
-      [4, 0, 'steel', 'wood'], [4, 2, 'fire', 'wood'], [4, 4, 'fire', 'steel'],
-    ];
-    checkPairs.forEach(([row, c, mat1, mat2]) => {
-      if (g.grid[row][c].color === mat1) g.setTile(row, c, 'magic');
-      if (g.grid[row - 1][c].color === mat2) g.setTile(row - 1, c, 'magic');
+    UNIT_SLOTS.forEach(({ startCol, tiles: [mat1, mat2] }) => {
+      if (g.grid[4][startCol].color === mat1) g.setTile(4, startCol, 'magic');
+      if (g.grid[3][startCol].color === mat2) g.setTile(3, startCol, 'magic');
     });
   }
 
+  private applyStep(step: number): void {
+    if (step === this.currentStep) return;
+    this.currentStep = step;
+
+    this.slotBorders.forEach((b, i) => b.setVisible(i === step && step < 3));
+    this.slotHints.forEach((h, i) => h.setVisible(i === step && step < 3));
+    this.stepContainers.forEach((c, i) => c.setVisible(i === step));
+  }
+
   private onUnitReleased(unit: string): void {
-    if (!this.deployed) return;
+    if (!this.deployed || this.directSpawn) return;
     this.walkOffCount++;
     this.spawnUnitWalkOff(unit, () => {
       if (this.walkOffCount >= 3) {
@@ -106,21 +150,28 @@ export class Tutorial5MultiScene extends BaseTutorialScene {
     const actions = this.controller.getActions();
     if (actions.moveCursor) this.grid.moveCursor(actions.moveCursor.dx, actions.moveCursor.dy);
     if (actions.confirmSwap) this.grid.swapBlocks();
-    if (actions.sendTroops) {
-      if (this.allMatched) {
-        this.deployed = true;
-        this.grid.resetGrid();
-      }
-      return;
-    }
 
     const matches = this.grid.patternMatcher.matchPatterns();
-    if (matches.length >= 3 && !this.allMatched) {
-      this.allMatched = true;
-      this.instrText?.setText('All three ready!\nPress R to send them.');
-    } else if (matches.length < 3 && this.allMatched) {
-      this.allMatched = false;
-      this.instrText?.setText('Build Soldier, Archer & Lancer,\nthen press R.');
+    const matchedUnits = new Set(matches.map((m: { unit: string }) => m.unit));
+
+    const rawStep = UNIT_ORDER.findIndex(u => !matchedUnits.has(u));
+    const step = rawStep === -1 ? 3 : rawStep;
+    this.applyStep(step);
+
+    if (actions.sendTroops && step === 3) {
+      this.deployed = true;
+      this.directSpawn = true;
+      showGoodJobSplash(this);
+      const { gridY, displayH } = this.layout;
+      const yOffsets = [0.2, 0.5, 0.8];
+      let doneCount = 0;
+      UNIT_ORDER.forEach((unit, i) => {
+        this.spawnUnitWalkOff(unit, () => {
+          doneCount++;
+          if (doneCount >= 3) this.time.delayedCall(400, () => this.scene.start('tutorial-6'));
+        }, false, 1400, gridY + displayH * yOffsets[i]);
+      });
+      this.grid.resetGrid();
     }
   }
 }

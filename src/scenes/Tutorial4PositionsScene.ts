@@ -1,13 +1,12 @@
 import Phaser from 'phaser';
 import { Grid } from '../components/Grid';
 import { BaseTutorialScene } from '../tutorial/BaseTutorialScene';
-import { ghostGridOutline, keyGlyph } from '../tutorial/tutorialUtils';
+import { buildRichContainer, ghostGridOutline, keyGlyph } from '../tutorial/tutorialUtils';
 import { col, palette, text } from '../theme';
 
 const ROWS = 5;
 const COLS = 6;
 const BOTTOM_ROW = ROWS - 1;
-const VALID_START_COLS = [0, 2, 4];
 
 export class Tutorial4PositionsScene extends BaseTutorialScene {
   constructor() { super('tutorial-4'); }
@@ -27,32 +26,26 @@ export class Tutorial4PositionsScene extends BaseTutorialScene {
       ...text.heading, fontSize: '22px',
     }).setOrigin(0.5, 0);
 
-    // Use same cellSize as all other tutorial scenes
     const cellSize = height / 12;
-    // Scale each grid down so 3 fit stacked vertically in the left area
-    // Available height for 3 grids + labels + gaps: height - title - nav
-    const labelH = 20;
     const gapBetween = 10;
     const availH = height - 80 - 50;
-    const gridH_wanted = (availH - 3 * labelH - 2 * gapBetween) / 3;
+    const gridH_wanted = (availH - 2 * gapBetween) / 3;
     const visualCell = gridH_wanted / ROWS;
     const gridScale = visualCell / cellSize;
 
     const gridVisualW = COLS * cellSize * gridScale;
     const leftW = width * 0.52;
     const gridX = (leftW - gridVisualW) / 2;
-    const slotH = ROWS * cellSize * gridScale + labelH + gapBetween;
+    const slotH = ROWS * cellSize * gridScale + gapBetween;
     const startY = 80;
 
     const unitPatterns = this.cache.json.get('unitPatterns');
 
-    VALID_START_COLS.forEach((startCol, i) => {
-      const labelY = startY + i * slotH;
-      const gridY = labelY + labelH;
+    const cellPx = cellSize * gridScale;
 
-      this.add.text(gridX + gridVisualW / 2, labelY, `Column ${startCol + 1}`, {
-        fontSize: '13px', color: '#9badb7', fontStyle: 'bold',
-      }).setOrigin(0.5, 0);
+    const positions = [0, 2, 4];
+    positions.forEach((startCol, i) => {
+      const gridY = startY + i * slotH;
 
       const grid = new Grid(this, gridX, gridY, ROWS, COLS, cellSize);
       grid.setScale(gridScale);
@@ -63,9 +56,30 @@ export class Tutorial4PositionsScene extends BaseTutorialScene {
       grid.setTile(BOTTOM_ROW, startCol + 1, 'wood');
       grid.clearUnitOverlays();
       grid.hideCursor();
+
+      const rowGfx = this.add.graphics();
+      rowGfx.fillStyle(col.gold, 0.08);
+      rowGfx.fillRect(gridX, gridY + BOTTOM_ROW * cellPx, COLS * cellPx, cellPx);
+      rowGfx.lineStyle(1, col.gold, 0.35);
+      rowGfx.strokeRect(gridX, gridY + BOTTOM_ROW * cellPx, COLS * cellPx, cellPx);
+
+      if (i === 0) {
+        const dotY = gridY - 7;
+        for (let c = 0; c < COLS; c++) {
+          const valid = c === 0 || c === 2 || c === 4;
+          const dotX = gridX + c * cellPx + cellPx / 2;
+          const dotGfx = this.add.graphics();
+          if (valid) {
+            dotGfx.fillStyle(col.gold, 0.9);
+            dotGfx.fillCircle(dotX, dotY, 3.5);
+          } else {
+            dotGfx.fillStyle(col.steelLight, 0.2);
+            dotGfx.fillCircle(dotX, dotY, 2);
+          }
+        }
+      }
     });
 
-    // Explanation on the right
     const textX = leftW + 16;
     const textW = width - textX - 16;
 
@@ -73,10 +87,18 @@ export class Tutorial4PositionsScene extends BaseTutorialScene {
       ...text.subheading,
     }).setOrigin(0, 0.5);
 
-    this.add.text(textX, height * 0.38 + 32,
-      'The pattern always sits\nin the bottom row.\n\nIt can start at column 1, 3,\nor 5 — every other column.',
-      { ...text.body, lineSpacing: 6, wordWrap: { width: textW } },
-    ).setOrigin(0, 0);
+    buildRichContainer(this, textX, height * 0.38 + 32, [
+      { text: 'The pattern always sits in the' },
+      { newline: true },
+      { text: 'bottom of the grid', color: palette.gold, bold: true },
+      { text: '.' },
+      { newline: true },
+      { newline: true },
+      { text: 'It can start at the' },
+      { newline: true },
+      { text: '1st, 3rd or 5th', color: palette.gold, bold: true },
+      { text: ' column.' },
+    ], textW);
 
     const keyY = height * 0.72;
     keyGlyph(this, textX + 14, keyY, 'R');
