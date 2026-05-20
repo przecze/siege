@@ -58,11 +58,11 @@
 
     - name: Build site image
       ansible.builtin.shell: |
-        cd {{ project_dir }} && docker compose build site
+        cd {{ project_dir }} && docker compose --profile prod build site
 
     - name: Start site container
       ansible.builtin.shell: |
-        cd {{ project_dir }} && docker compose up -d --force-recreate --remove-orphans site
+        cd {{ project_dir }} && docker compose --profile prod up -d --force-recreate --remove-orphans site
       register: docker_result
 
     - name: Show docker compose output

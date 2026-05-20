@@ -15,6 +15,8 @@ services:
       NGINX_ENVSUBST_FILTER: DEV_MODE
       NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
     restart: unless-stopped
+    profiles:
+      - prod
 
   # Vite dev server
   game:
@@ -34,8 +36,6 @@ services:
     command: npm run dev -- --host 0.0.0.0 --port 3000 --strictPort false
     environment:
       - NODE_ENV=development
-    profiles:
-      - dev
     restart: unless-stopped
 
   # Dev nginx reverse proxy in front of Vite
@@ -52,8 +52,6 @@ services:
       - game
     ports:
       - 127.0.0.1:8080:80
-    profiles:
-      - dev
     restart: unless-stopped
 
   test:
