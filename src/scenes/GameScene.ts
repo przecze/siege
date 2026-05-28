@@ -5,6 +5,7 @@ import { Battlefield } from '../battlefield/Battlefield';
 import { HealthTracker } from '../components/HealthTracker';
 import { KeyboardController } from '../input/KeyboardController';
 import { palette, btn, text, wireButton } from '../theme';
+import { isPortrait } from '../index';
 
 export class GameScene extends Phaser.Scene {
   private grid!: Grid;
@@ -23,24 +24,56 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data: { difficulty?: number }): void {
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const portrait = isPortrait();
+
     const bg = this.add.image(0, 0, 'background').setOrigin(0, 0);
-    const scale = Math.max(this.cameras.main.width / bg.width, this.cameras.main.height / bg.height);
-    bg.setScale(scale).setScrollFactor(0);
+    bg.setDisplaySize(W, H).setScrollFactor(0);
 
-    const cellSize = (this.sys.game.config.height as number) / 12;
-    this.grid = new Grid(this, 0, 0, 5, 6, cellSize, (unit) => this.battlefield.spawnUnit(unit, 'L'));
+    let cellSize: number;
+    let gridX: number;
+    let gridY: number;
+    let containerScale: number;
+    let hudX: number;
+    let hudPanelW: number;
+    let spawnY: number;
+
+    if (portrait) {
+      const ROWS = 5;
+      const COLS = 6;
+      cellSize = Math.floor(Math.min(W / COLS, H / (3 * ROWS)));
+      containerScale = 1;
+      gridX = Math.floor((W - COLS * cellSize) / 2);
+      gridY = H - ROWS * cellSize - 48;
+      hudX = 0;
+      hudPanelW = W - 4;
+      spawnY = Math.floor(H * 5 / 12);
+    } else {
+      cellSize = Math.floor(H / 12);
+      containerScale = cellSize / 64;
+      gridX = 0;
+      gridY = 0;
+      hudX = Math.floor(W / 3);
+      hudPanelW = Math.floor(W / 3) - 4;
+      spawnY = Math.floor(H * 5 / 6);
+    }
+
+    this.grid = new Grid(this, gridX, gridY, 5, 6, cellSize, (unit) => this.battlefield.spawnUnit(unit, 'L'));
     this.grid.cellSize = cellSize;
-    this.grid.setPosition(0, 0);
-    this.grid.setScale(cellSize / 64);
+    this.grid.setPosition(gridX, gridY);
+    this.grid.setScale(containerScale);
 
-    const sendBtn = this.add.text(
-      cellSize * this.grid.scaleY * 0.5,
-      cellSize * this.grid.scaleX * 5.3,
-      'Send Troops',
-      { ...btn.primary.style, fontSize: '14px' },
-    ).setOrigin(0, 0).setInteractive().on('pointerdown', () => this.grid.resetGrid())
-      .setVisible(!this.sys.game.device.os.desktop);
-    wireButton(sendBtn, btn.primary.hover, btn.primary.out);
+    if (!portrait) {
+      const sendBtn = this.add.text(
+        cellSize * this.grid.scaleY * 0.5,
+        cellSize * this.grid.scaleX * 5.3,
+        'Send Troops',
+        { ...btn.primary.style, fontSize: '14px' },
+      ).setOrigin(0, 0).setInteractive().on('pointerdown', () => this.grid.resetGrid())
+        .setVisible(!this.sys.game.device.os.desktop);
+      wireButton(sendBtn, btn.primary.hover, btn.primary.out);
+    }
 
     this.controller = new KeyboardController(this);
 
@@ -70,25 +103,35 @@ export class GameScene extends Phaser.Scene {
       this.grid.craftAreaBorder.setVisible(true);
     });
 
+    let swipeStartX = 0;
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      swipeStartX = pointer.x;
+    });
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
       const coords = this.grid.getGridCoordinates(pointer.x, pointer.y);
-      if (coords) this.grid.touchBlockXY(coords.row, coords.col);
+      if (!coords) return;
+      if (pointer.x - swipeStartX > 60) {
+        this.grid.resetGrid();
+      } else {
+        this.grid.touchBlockXY(coords.row, coords.col);
+      }
     });
 
     const unitPatterns = this.cache.json.get('unitPatterns');
     this.grid.patternMatcher.setPatterns(unitPatterns);
     this.grid.runPatternCheck();
 
-    this.battlefield = new Battlefield(this);
+    this.battlefield = new Battlefield(this, spawnY);
     this.events.once('shutdown', () => this.battlefield.destroy());
 
     this.healthTracker = new HealthTracker(
       this,
-      (this.sys.game.config.width as number) / 3,
+      hudX,
       0,
       this.battlefield.playerHealth,
       this.battlefield.enemyCastle.health,
       this.battlefield.timer,
+      hudPanelW,
     );
 
     this.difficulty = data.difficulty ?? 5;
@@ -96,22 +139,22 @@ export class GameScene extends Phaser.Scene {
     this.healthTracker.updateDifficulty(this.difficulty);
 
     this.endText = this.add.text(
-      (this.sys.game.config.width as number) / 2,
-      (this.sys.game.config.height as number) / 2,
+      W / 2,
+      H / 2,
       '',
-      { ...text.heading, align: 'center', backgroundColor: palette.navyDeep, padding: { x: 32, y: 20 } },
+      { ...text.heading, align: 'center', backgroundColor: palette.navyDeep, padding: { x: 32, y: 20 }, wordWrap: { width: W * 0.8 } },
     ).setOrigin(0.5, 0.5).setVisible(false);
 
     this.startCountdown();
   }
 
   private startCountdown(): void {
-    const cx = (this.sys.game.config.width as number) / 2;
-    const cy = (this.sys.game.config.height as number) / 2;
+    const cx = this.scale.width / 2;
+    const cy = this.scale.height / 2;
 
     const overlay = this.add.rectangle(cx, cy,
-      this.sys.game.config.width as number,
-      this.sys.game.config.height as number,
+      this.scale.width,
+      this.scale.height,
       0x000a14, 0.55,
     ).setDepth(100);
 
@@ -172,8 +215,13 @@ export class GameScene extends Phaser.Scene {
       if (this.battlefield.enemyCastle.health <= 0) msg = 'You win! Enemy castle is destroyed.';
       else if (this.battlefield.playerHealth <= 0) msg = 'You lose! Your castle is destroyed.';
       else msg = "Time's up!";
-      this.endText.setText(msg + "\nPress 'R' to restart the game.").setVisible(true);
-      this.input.keyboard!.once('keydown-R', () => this.scene.restart({ difficulty: this.difficulty }));
+      const restartHint = this.sys.game.device.os.desktop ? "\nPress 'R' to restart." : '\nTap to restart.';
+      this.endText.setText(msg + restartHint).setVisible(true);
+      if (this.sys.game.device.os.desktop) {
+        this.input.keyboard!.once('keydown-R', () => this.scene.restart({ difficulty: this.difficulty }));
+      } else {
+        this.input.once('pointerdown', () => this.scene.restart({ difficulty: this.difficulty }));
+      }
     } else if (!this.isPaused) {
       const actions = this.controller.getActions();
       if (actions.moveCursor) this.grid.moveCursor(actions.moveCursor.dx, actions.moveCursor.dy);

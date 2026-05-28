@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.0] - 2026-05-28
+- Mobile version: portrait layout, swipe for troop release
+- Fix arrows duplicating after game restart
+- Fix slow game restarts
+- Fix wrong value displaying in HUD for time during countdown
+
 ## [0.1.2] - 2026-05-20
 - Menu screen with "About" section
 - Proper interactive tutorial

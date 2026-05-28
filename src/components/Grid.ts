@@ -146,8 +146,8 @@ export class Grid extends Phaser.GameObjects.Container {
   }
 
   getGridCoordinates(pixelX: number, pixelY: number): { row: number; col: number } | null {
-    const col = Math.floor(pixelX / (this.cellSize * this.scaleX));
-    const row = Math.floor(pixelY / (this.cellSize * this.scaleY));
+    const col = Math.floor((pixelX - this.x) / (this.cellSize * this.scaleX));
+    const row = Math.floor((pixelY - this.y) / (this.cellSize * this.scaleY));
     if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return null;
     return { col, row };
   }

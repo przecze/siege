@@ -16,8 +16,8 @@ export class MenuScene extends Phaser.Scene {
   constructor() { super('menu'); }
 
   create(): void {
-    const W = this.sys.game.config.width as number;
-    const H = this.sys.game.config.height as number;
+    const W = this.scale.width;
+    const H = this.scale.height;
     const cx = W / 2;
 
     this.add.rectangle(0, 0, W, H, col.navyDeep).setOrigin(0, 0);
@@ -37,9 +37,31 @@ export class MenuScene extends Phaser.Scene {
 
     BUTTONS.forEach(({ label, scene, element, bgOut, bgHover, borderOut }, i) => {
       const y = startY + i * gap;
-      this.makeButton(cx, y, label, element, bgOut, bgHover, borderOut, () => this.scene.start(scene));
+      const isTutorial = label === 'Tutorial';
+      const onClick = isTutorial && !this.sys.game.device.os.desktop
+        ? () => this.showMobileTutorialDialog(cx, H)
+        : () => this.scene.start(scene);
+      this.makeButton(cx, y, label, element, bgOut, bgHover, borderOut, onClick);
     });
 
+  }
+
+  private showMobileTutorialDialog(cx: number, H: number): void {
+    const W = this.scale.width;
+    const overlay = this.add.rectangle(cx, H / 2, W, H, 0x000a14, 0.7).setInteractive();
+    const boxW = Math.min(W - 40, 340);
+    const box = this.add.rectangle(cx, H / 2, boxW, 160, 0x001122)
+      .setStrokeStyle(1.5, 0xffd700, 0.8);
+    const msg = this.add.text(cx, H / 2 - 30,
+      'Full interactive tutorial not available on mobile.\n\nTap to select / swap blocks.\nSwipe right to release troops.',
+      { fontSize: '15px', color: '#e8e8d0', align: 'center', wordWrap: { width: boxW - 32 } },
+    ).setOrigin(0.5);
+    const dismiss = this.add.text(cx, H / 2 + 56, 'Got it', {
+      fontSize: '16px', fontStyle: 'bold', color: '#ffd700',
+    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    dismiss.on('pointerdown', () => {
+      overlay.destroy(); box.destroy(); msg.destroy(); dismiss.destroy();
+    });
   }
 
   private makeButton(

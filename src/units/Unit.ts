@@ -18,7 +18,7 @@ export class Unit extends Phaser.GameObjects.Sprite {
 
   readonly statusEffects: StatusEffectManager;
 
-  private healthBar?: HealthBar;
+  protected healthBar?: HealthBar;
 
   constructor(scene: Phaser.Scene, x: number, y: number, def: UnitDefinition, player: PlayerSide) {
     super(scene, x, y, def.textureKey);
@@ -85,5 +85,16 @@ export class Unit extends Phaser.GameObjects.Sprite {
 
   isDead(): boolean {
     return this.destroyed;
+  }
+
+  applyBattlefieldScale(scale: number): void {
+    this.speed *= scale;
+    this.setScale(this.scaleX * scale, this.scaleY * scale);
+    const healthBarWidth = this.displayWidth * 0.8;
+    this.healthBar?.resize(healthBarWidth, 10 * scale);
+    this.healthBar?.update(
+      this.x - healthBarWidth / 2,
+      this.y - this.displayHeight / 2 - 5,
+    );
   }
 }

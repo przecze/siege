@@ -18,10 +18,17 @@ export class Arrow extends Unit {
     const body = this.body as Phaser.Physics.Arcade.Body;
     this.rotation = Math.atan2(body.velocity.y, body.velocity.x);
     if (this.player === 'R') this.rotation = Math.PI + this.rotation;
-    if (this.y > (this.scene.sys.game.config.height as number) - 50) this.destroy();
+    if (this.y > (this.scene.scale.height) - 50) this.destroy();
   }
 
   isDead(): boolean {
-    return this.destroyed || this.y > (this.scene.sys.game.config.height as number) - 50;
+    return this.destroyed || this.y > (this.scene.scale.height) - 50;
+  }
+
+  override applyBattlefieldScale(scale: number): void {
+    super.applyBattlefieldScale(scale);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setVelocity(body.velocity.x * scale, body.velocity.y * scale);
+    body.setGravityY(200 * scale);
   }
 }

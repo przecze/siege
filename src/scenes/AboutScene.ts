@@ -22,14 +22,14 @@ export class AboutScene extends Phaser.Scene {
   constructor() { super('about'); }
 
   create(): void {
-    const { width, height } = this.sys.game.config as { width: number; height: number };
-    const W = width as number;
-    const H = height as number;
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const compact = H < 600;
 
     this.add.rectangle(0, 0, W, H, col.navyDeep).setOrigin(0, 0);
 
-    const panelW = W * 0.78;
-    const panelH = H * 0.84;
+    const panelW = W * 0.92;
+    const panelH = H * 0.88;
     const panelX = (W - panelW) / 2;
     const panelY = (H - panelH) / 2;
 
@@ -44,36 +44,39 @@ export class AboutScene extends Phaser.Scene {
 
     this.add.text(W / 2, panelY + 18, 'About', { ...text.heading }).setOrigin(0.5, 0);
 
-    let y = panelY + 70;
+    let y = panelY + 66;
     const cx = W / 2;
+    const sp = compact ? 0.75 : 1;
 
     // Title
     this.add.text(cx, y, 'Siege (2026)', { ...text.subheading }).setOrigin(0.5, 0);
-    y += 28;
+    y += 24 * sp;
 
-    // Tagline — break before "by Beau"
+    // Tagline
     this.add.text(cx, y,
       'A browser reimplementation of the 2001 freeware game Siege!!!\nby Beau Langston (Fallen Angel Industries)',
-      { fontSize: '15px', color: palette.offWhite, align: 'center', lineSpacing: 6 },
+      { fontSize: compact ? '13px' : '15px', color: palette.offWhite, align: 'center',
+        lineSpacing: 4, wordWrap: { width: panelW - 32 } },
     ).setOrigin(0.5, 0);
-    y += 52;
+    y += compact ? 38 : 50;
 
-    // Siege 2001 screenshot
-    const imgMaxW = panelW * 0.46;
-    const imgMaxH = 120;
-    const img = this.add.image(cx, y, 'siege2001').setOrigin(0.5, 0);
-    const scale = Math.min(imgMaxW / img.width, imgMaxH / img.height, 1);
-    img.setScale(scale);
-    const imgH = img.height * scale;
-
-    this.add.text(cx, y + imgH + 4, 'Siege!!! (2001)', {
-      fontSize: '13px', color: palette.muted, align: 'center',
-    }).setOrigin(0.5, 0);
-    y += imgH + 14;
+    // Siege 2001 screenshot — skip on very compact screens to save space
+    if (!compact) {
+      const imgMaxW = panelW * 0.46;
+      const imgMaxH = 110;
+      const img = this.add.image(cx, y, 'siege2001').setOrigin(0.5, 0);
+      const imgScale = Math.min(imgMaxW / img.width, imgMaxH / img.height, 1);
+      img.setScale(imgScale);
+      const imgH = img.height * imgScale;
+      this.add.text(cx, y + imgH + 4, 'Siege!!! (2001)', {
+        fontSize: '13px', color: palette.muted, align: 'center',
+      }).setOrigin(0.5, 0);
+      y += imgH + 18;
+    }
 
     // archive.org link
     makeLink(this, cx, y, 'More about the original game: archive.org', 'https://archive.org/details/seige', [0.5, 0]);
-    y += 20;
+    y += 18 * sp;
 
     // Separator
     const sepGfx = this.add.graphics();
@@ -82,34 +85,40 @@ export class AboutScene extends Phaser.Scene {
     sepGfx.moveTo(panelX + 40, y);
     sepGfx.lineTo(panelX + panelW - 40, y);
     sepGfx.strokePath();
-    y += 14;
+    y += 12 * sp;
 
     // Credits
-    const labelStyle = { fontSize: CREDIT_SIZE, color: palette.muted, align: 'right' as const };
-    const plainStyle = { fontSize: CREDIT_SIZE, color: palette.offWhite };
+    const creditSize = compact ? '12px' : CREDIT_SIZE;
+    const labelStyle = { fontSize: creditSize, color: palette.muted, align: 'right' as const };
+    const plainStyle = { fontSize: creditSize, color: palette.offWhite };
+    const lineH = compact ? 17 : 20;
 
-    // Phaser 3 — phaser.io
+    // Phaser 3
     this.add.text(cx - 10, y, 'Implemented using:', labelStyle).setOrigin(1, 0);
     makeLink(this, cx + 10, y, 'Phaser 3', 'https://phaser.io');
-    y += 20;
+    y += lineH;
 
     // Assets
     this.add.text(cx - 10, y, 'Unit Assets:', labelStyle).setOrigin(1, 0);
-    makeLink(this, cx + 10, y, 'Tiny RPG Character Asset Pack v1.03', 'https://zerie.itch.io/tiny-rpg-character-asset-pack');
-    y += 17;
-    makeLink(this, cx + 10, y, 'by Zerie (itch.io)', 'https://zerie.itch.io/tiny-rpg-character-asset-pack')
-      .setStyle({ fontSize: '11px', color: palette.gold });
-    y += 22;
+    if (compact) {
+      makeLink(this, cx + 10, y, 'Tiny RPG Asset Pack by Zerie', 'https://zerie.itch.io/tiny-rpg-character-asset-pack');
+      y += lineH;
+    } else {
+      makeLink(this, cx + 10, y, 'Tiny RPG Character Asset Pack v1.03', 'https://zerie.itch.io/tiny-rpg-character-asset-pack');
+      y += 17;
+      makeLink(this, cx + 10, y, 'by Zerie (itch.io)', 'https://zerie.itch.io/tiny-rpg-character-asset-pack')
+        .setStyle({ fontSize: '11px', color: palette.gold });
+      y += 22;
+    }
 
     // Developer
     this.add.text(cx - 10, y, 'Developed by:', labelStyle).setOrigin(1, 0);
     const devName = this.add.text(cx + 10, y, 'Jan Czechowski', plainStyle).setOrigin(0, 0);
     makeLink(this, cx + 10 + devName.width + 6, y, 'janczechowski.com', 'https://janczechowski.com');
-    y += 20;
+    y += lineH;
 
-    y += 6;
+    y += compact ? 4 : 6;
     makeLink(this, cx, y, 'See source code on GitHub', 'https://github.com/przecze/siege', [0.5, 0]);
-    y += 20;
 
     // Back button
     const backBtn = this.add.text(W / 2, panelY + panelH - 20, '← Back to Menu', {

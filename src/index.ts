@@ -14,13 +14,19 @@ import { Tutorial4PositionsScene } from './scenes/Tutorial4PositionsScene';
 import { Tutorial5MultiScene } from './scenes/Tutorial5MultiScene';
 import { Tutorial6PracticeScene } from './scenes/Tutorial6PracticeScene';
 
+export function isPortrait(): boolean {
+  return window.innerHeight > window.innerWidth;
+}
+
+const portrait = isPortrait();
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
-  width: 800,
-  height: 600,
+  width: portrait ? window.innerWidth : 800,
+  height: portrait ? window.innerHeight : 600,
   pixelArt: true,
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: portrait ? Phaser.Scale.RESIZE : Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   physics: {

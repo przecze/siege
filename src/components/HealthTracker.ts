@@ -7,16 +7,16 @@ export class HealthTracker extends Phaser.GameObjects.Container {
   private timerText: Phaser.GameObjects.Text;
   private currentDifficultyText: Phaser.GameObjects.Text;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, playerHealth: number, enemyHealth: number, timer: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, playerHealth: number, enemyHealth: number, timer: number, panelW?: number) {
     super(scene, x, y);
 
-    // Middle third only — symmetric with right player's grid slot
-    const panelW = (scene.sys.game.config.width as number) / 3 - 4;
-    const panelH = 104;
+    const resolvedPanelW = panelW ?? ((scene.sys.game.config.width as number) / 3 - 4);
+    const showKeyGlyphs = scene.sys.game.device.os.desktop;
+    const panelH = showKeyGlyphs ? 104 : 46;
 
     const bg = scene.add.graphics();
-    drawPanel(bg, 0, 0, panelW, panelH, 6);
-    drawSeparator(bg, 12, 42, panelW - 24);
+    drawPanel(bg, 0, 0, resolvedPanelW, panelH, 6);
+    if (showKeyGlyphs) drawSeparator(bg, 12, 42, resolvedPanelW - 24);
     this.add(bg);
 
     this.playerHealthText = new Phaser.GameObjects.Text(
@@ -26,26 +26,28 @@ export class HealthTracker extends Phaser.GameObjects.Container {
     );
 
     this.timerText = new Phaser.GameObjects.Text(
-      scene, panelW / 2, 6, `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`, {
+      scene, resolvedPanelW / 2, 6, `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`, {
         ...text.timer, fontSize: '24px',
       },
     ).setOrigin(0.5, 0);
 
     this.enemyHealthText = new Phaser.GameObjects.Text(
-      scene, panelW - 14, 8, `${enemyHealth} ♥`, {
+      scene, resolvedPanelW - 14, 8, `${enemyHealth} ♥`, {
         fontSize: '20px', fontStyle: 'bold', color: palette.enemyRed, align: 'right',
       },
     ).setOrigin(1, 0);
 
     const row1y = 50;
     const row2y = 72;
-    addKeyGlyph(scene, this, 14,          row1y, 'R',   'Deploy');
-    addKeyGlyph(scene, this, panelW / 2,  row1y, 'P',   'Pause');
-    addKeyGlyph(scene, this, 14,          row2y, 'V',   'Units');
-    addKeyGlyph(scene, this, panelW / 2,  row2y, '-/+', 'Difficulty');
+    if (showKeyGlyphs) {
+      addKeyGlyph(scene, this, 14,                   row1y, 'R',   'Deploy');
+      addKeyGlyph(scene, this, resolvedPanelW / 2,   row1y, 'P',   'Pause');
+      addKeyGlyph(scene, this, 14,                   row2y, 'V',   'Units');
+      addKeyGlyph(scene, this, resolvedPanelW / 2,   row2y, '-/+', 'Difficulty');
+    }
 
     this.currentDifficultyText = new Phaser.GameObjects.Text(
-      scene, panelW - 14, row2y + 9,
+      scene, resolvedPanelW - 14, showKeyGlyphs ? row2y + 9 : panelH / 2,
       `${(scene as Phaser.Scene & { difficulty?: number }).difficulty ?? ''}`,
       { fontSize: '12px', fontStyle: 'bold', color: palette.steelLight },
     ).setOrigin(1, 0.5);

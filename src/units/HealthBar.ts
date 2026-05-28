@@ -31,6 +31,12 @@ export class HealthBar {
     this.draw();
   }
 
+  resize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    this.draw();
+  }
+
   destroy(): void {
     this.bar.destroy();
   }

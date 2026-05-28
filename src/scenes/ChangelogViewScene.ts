@@ -24,9 +24,10 @@ export class ChangelogViewScene extends Phaser.Scene {
   constructor() { super('changelog-view'); }
 
   async create(): Promise<void> {
-    const { width, height } = this.sys.game.config as { width: number; height: number };
+    const W = this.scale.width;
+    const H = this.scale.height;
 
-    this.add.rectangle(0, 0, width, height, col.navyDeep).setOrigin(0, 0);
+    this.add.rectangle(0, 0, W, H, col.navyDeep).setOrigin(0, 0);
 
     let entries: ChangelogEntry[] = [];
     try {
@@ -38,10 +39,10 @@ export class ChangelogViewScene extends Phaser.Scene {
 
     const latestVersion = entries[0]?.version ?? '?';
 
-    const panelW = (width as number) * 0.78;
-    const panelH = (height as number) * 0.84;
-    const panelX = ((width as number) - panelW) / 2;
-    const panelY = ((height as number) - panelH) / 2;
+    const panelW = W * 0.92;
+    const panelH = H * 0.88;
+    const panelX = (W - panelW) / 2;
+    const panelY = (H - panelH) / 2;
 
     const panel = this.add.graphics();
     drawPanel(panel, panelX, panelY, panelW, panelH, 12);
@@ -52,34 +53,68 @@ export class ChangelogViewScene extends Phaser.Scene {
     panel.lineTo(panelX + panelW - 24, panelY + 58);
     panel.strokePath();
 
-    this.add.text((width as number) / 2, panelY + 20, "What's New", {
+    this.add.text(W / 2, panelY + 20, "What's New", {
       ...text.heading,
     }).setOrigin(0.5, 0);
 
-    this.add.text((width as number) / 2, panelY + 63, `Version ${latestVersion}`, {
+    this.add.text(W / 2, panelY + 63, `Version ${latestVersion}`, {
       ...text.dim,
     }).setOrigin(0.5, 0);
 
-    let y = panelY + 86;
     const contentX = panelX + 28;
     const contentW = panelW - 56;
+    const backBtnY = panelY + panelH - 22;
+    const scrollAreaTop = panelY + 86;
+    const scrollAreaH = backBtnY - 16 - scrollAreaTop;
+
+    // Render all entries into a container, then mask to the scroll area
+    const container = this.add.container(0, 0);
+    let y = 0;
 
     for (const entry of entries) {
       const header = entry.date ? `v${entry.version}  ·  ${entry.date}` : `v${entry.version}`;
-      this.add.text(contentX, y, header, { ...text.subheading });
+      container.add(this.add.text(contentX, scrollAreaTop + y, header, { ...text.subheading }));
       y += 26;
       for (const change of entry.changes) {
-        this.add.text(contentX + 10, y, `• ${change}`, {
+        const t = this.add.text(contentX + 10, scrollAreaTop + y, `• ${change}`, {
           ...text.small,
           color: palette.offWhite,
           wordWrap: { width: contentW - 20 },
         });
-        y += 22;
+        container.add(t);
+        y += t.height + 4;
       }
       y += 12;
     }
 
-    const backBtn = this.add.text((width as number) / 2, panelY + panelH - 22, '← Back to Menu', {
+    const totalH = y;
+
+    // Clipping mask so content doesn't bleed into header/footer
+    const maskShape = this.make.graphics({ x: 0, y: 0 });
+    maskShape.fillRect(panelX, scrollAreaTop, panelW, scrollAreaH);
+    container.setMask(maskShape.createGeometryMask());
+
+    // Scroll via wheel or touch drag
+    let offsetY = 0;
+    const maxScroll = Math.max(0, totalH - scrollAreaH);
+
+    const applyScroll = (delta: number) => {
+      offsetY = Phaser.Math.Clamp(offsetY + delta, 0, maxScroll);
+      container.setY(-offsetY);
+    };
+
+    if (maxScroll > 0) {
+      this.input.on('wheel', (_p: unknown, _go: unknown, _dx: unknown, dy: number) => applyScroll(dy * 0.5));
+
+      let touchStartY = 0;
+      this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { touchStartY = p.y; });
+      this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+        if (p.isDown) applyScroll(touchStartY - p.y);
+        touchStartY = p.y;
+      });
+    }
+
+    const backBtn = this.add.text(W / 2, backBtnY, '← Back to Menu', {
       ...btn.ghost.style,
     }).setOrigin(0.5, 1).setInteractive();
     wireButton(backBtn, btn.ghost.hover, btn.ghost.out);

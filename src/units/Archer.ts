@@ -5,7 +5,7 @@ import type { PlayerSide } from '../types/PlayerSide';
 
 export class Archer extends Unit {
   private startingX: number;
-  private readonly ARCHER_WALKOUT = 150;
+  private ARCHER_WALKOUT = 150;
   private arrowCooldown = 0;
   private remainingArrows = 5;
 
@@ -37,5 +37,10 @@ export class Archer extends Unit {
     }
     this.arrowCooldown++;
     super.update();
+  }
+
+  override applyBattlefieldScale(scale: number): void {
+    super.applyBattlefieldScale(scale);
+    this.ARCHER_WALKOUT *= scale;
   }
 }

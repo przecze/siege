@@ -19,12 +19,15 @@ export class Battlefield {
   private spawnEnemyTimer: Phaser.Time.TimerEvent | null;
   private onProjectileSpawn: (event: { projectileId: string; x: number; y: number; player: 'L' | 'R' }) => void;
 
-  constructor(scene: Phaser.Scene) {
+  private readonly battlefieldScale: number;
+
+  constructor(scene: Phaser.Scene, private unitSpawnY?: number) {
     this.scene = scene;
     this.layers = new BattlefieldLayers();
     this.resolver = new CombatResolver();
 
-    this.enemyCastle = { x: (scene.sys.game.config.width as number) - 50, health: 1000 };
+    this.battlefieldScale = scene.scale.width / 800;
+    this.enemyCastle = { x: scene.scale.width - 50, health: 1000 };
     this.playerHealth = 1000;
     this.timer = 100;
 
@@ -58,7 +61,7 @@ export class Battlefield {
     const resolvedX = x ?? (player === 'L'
       ? Math.floor(Math.random() * 30)
       : this.enemyCastle.x - Math.floor(Math.random() * 30));
-    const resolvedY = y ?? (this.scene.sys.game.config.height as number) * 5 / 6;
+    const resolvedY = y ?? this.unitSpawnY ?? (this.scene.scale.height * 5 / 6);
 
     let unit: Unit | null = null;
 
@@ -70,7 +73,10 @@ export class Battlefield {
       unit = UnitFactory.create(this.scene, unitId, player, resolvedX, resolvedY);
     }
 
-    if (unit) this.layers.add(unit);
+    if (unit) {
+      if (this.battlefieldScale !== 1) unit.applyBattlefieldScale(this.battlefieldScale);
+      this.layers.add(unit);
+    }
   }
 
   update(): void {
