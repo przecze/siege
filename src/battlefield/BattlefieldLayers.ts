@@ -21,6 +21,11 @@ export class BattlefieldLayers {
     this.units = this.units.filter(u => !u.destroyed);
   }
 
+  destroyAll(): void {
+    this.units.forEach(u => { if (!u.destroyed) u.destroy(); });
+    this.units = [];
+  }
+
   checkCastleReach(
     enemyCastleX: number,
     onReach: (player: PlayerSide, damage: number) => void,

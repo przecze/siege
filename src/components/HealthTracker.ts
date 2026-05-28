@@ -26,7 +26,7 @@ export class HealthTracker extends Phaser.GameObjects.Container {
     );
 
     this.timerText = new Phaser.GameObjects.Text(
-      scene, panelW / 2, 6, `${timer}`, {
+      scene, panelW / 2, 6, `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}`, {
         ...text.timer, fontSize: '24px',
       },
     ).setOrigin(0.5, 0);

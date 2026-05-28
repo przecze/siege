@@ -80,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.grid.runPatternCheck();
 
     this.battlefield = new Battlefield(this);
+    this.events.once('shutdown', () => this.battlefield.destroy());
 
     this.healthTracker = new HealthTracker(
       this,
@@ -87,7 +88,7 @@ export class GameScene extends Phaser.Scene {
       0,
       this.battlefield.playerHealth,
       this.battlefield.enemyCastle.health,
-      1000,
+      this.battlefield.timer,
     );
 
     this.difficulty = data.difficulty ?? 5;

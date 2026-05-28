@@ -17,6 +17,7 @@ export class Battlefield {
   private layers: BattlefieldLayers;
   private resolver: CombatResolver;
   private spawnEnemyTimer: Phaser.Time.TimerEvent | null;
+  private onProjectileSpawn: (event: { projectileId: string; x: number; y: number; player: 'L' | 'R' }) => void;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -34,9 +35,10 @@ export class Battlefield {
       loop: true,
     });
 
-    eventBus.on('PROJECTILE_SPAWN', ({ projectileId, x, y, player }) => {
+    this.onProjectileSpawn = ({ projectileId, x, y, player }) => {
       if (projectileId === 'arrow') this.spawnUnit('arrow', player, x, y);
-    });
+    };
+    eventBus.on('PROJECTILE_SPAWN', this.onProjectileSpawn);
   }
 
   private spawnEnemyUnit(): void {
@@ -91,5 +93,14 @@ export class Battlefield {
       this.spawnEnemyTimer.remove();
       this.spawnEnemyTimer = null;
     }
+  }
+
+  destroy(): void {
+    eventBus.off('PROJECTILE_SPAWN', this.onProjectileSpawn);
+    if (this.spawnEnemyTimer) {
+      this.spawnEnemyTimer.remove();
+      this.spawnEnemyTimer = null;
+    }
+    this.layers.destroyAll();
   }
 }
