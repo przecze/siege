@@ -28,7 +28,7 @@
 # =============================================================================
 
 - name: Deploy siege project
-  hosts: bluh
+  hosts: jans
 
   vars:
     project_dir: /srv/projects/siege

@@ -40,7 +40,7 @@ services:
 
   # Dev nginx reverse proxy in front of Vite
   nginx-dev:
-    image: nginx:alpine
+    image: nginx:1.31.9-alpine
     volumes:
       - ./nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
       - ./nginx/html:/usr/share/nginx/html:ro
